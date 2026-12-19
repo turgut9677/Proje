@@ -5,8 +5,8 @@ import { listContent } from "@/lib/db";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "PDF ve dijital kaynaklar" };
 
-export default function ResourcesPage() {
-  const items = listContent({ publishedOnly: true }).filter((item) => item.type !== "Ders" && item.type !== "Video");
+export default async function ResourcesPage() {
+  const items = (await listContent({ publishedOnly: true })).filter((item) => item.type !== "Ders" && item.type !== "Video");
   return (
     <section className="page-section">
       <div className="container">

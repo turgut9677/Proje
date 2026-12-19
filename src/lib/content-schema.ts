@@ -11,7 +11,9 @@ function isHttpUrl(value: string) {
 }
 
 function isUploadOrHttpUrl(value: string) {
-  return value === "" || value.startsWith("/uploads/") || isHttpUrl(value);
+  return value === "" ||
+    /^\/api\/uploads\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|ppt|pptx|doc|docx|jpg|png|webp)$/i.test(value) ||
+    isHttpUrl(value);
 }
 
 export const contentSchema = z.object({
@@ -40,6 +42,9 @@ export const contentSchema = z.object({
   duration: z.string().max(30).default(""),
   featured: z.boolean().default(false),
   status: z.enum(["draft", "published"]),
-  publishedAt: z.string().max(30).default(""),
+  publishedAt: z.string().max(30).refine(
+    (value) => value === "" || /^\d{4}-\d{2}-\d{2}$/.test(value),
+    "Yayın tarihi geçersiz.",
+  ).default(""),
   tags: z.array(z.string().trim().min(1).max(32)).max(12).default([]),
 });

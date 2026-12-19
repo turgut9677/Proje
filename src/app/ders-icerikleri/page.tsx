@@ -11,7 +11,7 @@ export default async function LessonsPage({
   searchParams: Promise<{ sinif?: string }>;
 }) {
   const { sinif } = await searchParams;
-  const items = listContent({ publishedOnly: true }).filter((item) => item.type === "Ders");
+  const items = (await listContent({ publishedOnly: true })).filter((item) => item.type === "Ders");
   return (
     <section className="page-section">
       <div className="container">

@@ -8,6 +8,7 @@ import {
   ArrowDown, ArrowLeft, ArrowUpRight, Check, FilePlus2, FileText, ImagePlus,
   LoaderCircle, LogOut, Pencil, Plus, Search, Trash2, Upload, X,
 } from "lucide-react";
+import { upload as uploadToBlob } from "@vercel/blob/client";
 import { contentTypes, type ContentStatus, type ContentType, type LearningContent } from "@/lib/content";
 
 type FormItem = Omit<LearningContent, "id">;
@@ -18,6 +19,16 @@ const emptyForm: FormItem = {
   unit: "",   subject: "", cover: "blue", coverImage: "", youtubeUrl: "", fileUrl: "",
   fileType: "", fileSize: "", duration: "", featured: false, status: "draft",
   publishedAt: new Date().toISOString().slice(0, 10), tags: [],
+};
+const uploadExtensions: Record<string, string> = {
+  "application/pdf": "pdf",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+  "application/vnd.ms-powerpoint": "ppt",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/msword": "doc",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
 };
 
 function makeSlug(value: string) {
@@ -32,7 +43,13 @@ function readableSize(bytes: number) {
   return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-export function AdminDashboard({ initialItems }: { initialItems: LearningContent[] }) {
+export function AdminDashboard({
+  initialItems,
+  useVercelBlob,
+}: {
+  initialItems: LearningContent[];
+  useVercelBlob: boolean;
+}) {
   const router = useRouter();
   const [items, setItems] = useState<LearningContent[]>(initialItems);
   const [form, setForm] = useState<FormItem>(emptyForm);
@@ -43,6 +60,7 @@ export function AdminDashboard({ initialItems }: { initialItems: LearningContent
   const [notice, setNotice] = useState("");
   const [query, setQuery] = useState("");
   const [uploading, setUploading] = useState<"file" | "image" | null>(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
 
   const refresh = useCallback(async () => {
     const response = await fetch("/api/admin/content", { cache: "no-store" });
@@ -123,8 +141,33 @@ export function AdminDashboard({ initialItems }: { initialItems: LearningContent
 
   async function upload(file: File, kind: "file" | "image") {
     setUploading(kind);
+    setUploadProgress(0);
     setError("");
     try {
+      if (file.size === 0 || file.size > 10 * 1024 * 1024) {
+        throw new Error("Dosya 10 MB'dan küçük olmalıdır.");
+      }
+      if (useVercelBlob) {
+        const extension = uploadExtensions[file.type];
+        if (!extension) throw new Error("Bu dosya türüne izin verilmiyor.");
+        const filename = `${crypto.randomUUID()}.${extension}`;
+        const blob = await uploadToBlob(`uploads/${filename}`, file, {
+          access: "public",
+          handleUploadUrl: "/api/admin/upload-token",
+          clientPayload: kind,
+          multipart: file.size > 5 * 1024 * 1024,
+          onUploadProgress: ({ percentage }) => setUploadProgress(Math.round(percentage)),
+        });
+        if (kind === "image") update("coverImage", blob.url);
+        else {
+          update("fileUrl", blob.url);
+          update("fileType", file.name.split(".").pop()?.toUpperCase() ?? "");
+          update("fileSize", readableSize(file.size));
+        }
+        setNotice("Dosya başarıyla yüklendi.");
+        return;
+      }
+
       const body = new FormData();
       body.set("file", file);
       const response = await fetch("/api/admin/upload", { method: "POST", body });
@@ -141,6 +184,7 @@ export function AdminDashboard({ initialItems }: { initialItems: LearningContent
       setError(caught instanceof Error ? caught.message : "Dosya yüklenemedi.");
     } finally {
       setUploading(null);
+      setUploadProgress(0);
     }
   }
 
@@ -173,8 +217,8 @@ export function AdminDashboard({ initialItems }: { initialItems: LearningContent
             <label>Görsel tema<select value={form.cover} onChange={(event) => update("cover", event.target.value as FormItem["cover"])}>{[["blue", "Okyanus mavisi"], ["teal", "Turkuaz"], ["violet", "Mor"], ["amber", "Kehribar"], ["rose", "Gül"], ["cyan", "Açık mavi"]].map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
             <label>Yayın tarihi<input type="date" value={form.publishedAt} onChange={(event) => update("publishedAt", event.target.value)} /></label>
           </div>
-          <div className="upload-field"><span className="upload-label"><FileText size={15} /> PDF / doküman</span><label className="upload-drop"><Upload size={17} /><span>{uploading === "file" ? "Yükleniyor..." : form.fileUrl ? "Dosyayı değiştir" : "Dosya seç veya buraya bırak"}</span><small>PDF, PPT, DOC veya görsel · en fazla 10 MB</small><input type="file" accept=".pdf,.ppt,.pptx,.doc,.docx,.jpg,.jpeg,.png,.webp" disabled={uploading !== null} onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file, "file"); event.currentTarget.value = ""; }} /></label>{form.fileUrl && <span className="uploaded-file"><Check size={14} /> {form.fileType} · {form.fileSize} <button type="button" onClick={() => { update("fileUrl", ""); update("fileType", ""); update("fileSize", ""); }} aria-label="Dosyayı kaldır"><X size={13} /></button></span>}</div>
-          <div className="upload-field"><span className="upload-label"><ImagePlus size={15} /> Kapak görseli <small>isteğe bağlı</small></span><label className="upload-drop upload-drop-small"><ImagePlus size={17} /><span>{uploading === "image" ? "Yükleniyor..." : form.coverImage ? "Görseli değiştir" : "Kapak görseli seç"}</span><small>JPG, PNG veya WebP · en fazla 10 MB</small><input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading !== null} onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file, "image"); event.currentTarget.value = ""; }} /></label>{form.coverImage && <div className="image-preview"><Image src={form.coverImage} alt="Kapak önizlemesi" width={70} height={48} unoptimized /><button type="button" onClick={() => update("coverImage", "")}>Görseli kaldır</button></div>}</div>
+          <div className="upload-field"><span className="upload-label"><FileText size={15} /> PDF / doküman</span><label className="upload-drop"><Upload size={17} /><span>{uploading === "file" ? `Yükleniyor... ${uploadProgress}%` : form.fileUrl ? "Dosyayı değiştir" : "Dosya seç veya buraya bırak"}</span><small>PDF, PPT, DOC veya görsel · en fazla 10 MB</small><input type="file" accept=".pdf,.ppt,.pptx,.doc,.docx,.jpg,.jpeg,.png,.webp" disabled={uploading !== null} onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file, "file"); event.currentTarget.value = ""; }} /></label>{form.fileUrl && <span className="uploaded-file"><Check size={14} /> {form.fileType} · {form.fileSize} <button type="button" onClick={() => { update("fileUrl", ""); update("fileType", ""); update("fileSize", ""); }} aria-label="Dosyayı kaldır"><X size={13} /></button></span>}</div>
+          <div className="upload-field"><span className="upload-label"><ImagePlus size={15} /> Kapak görseli <small>isteğe bağlı</small></span><label className="upload-drop upload-drop-small"><ImagePlus size={17} /><span>{uploading === "image" ? `Yükleniyor... ${uploadProgress}%` : form.coverImage ? "Görseli değiştir" : "Kapak görseli seç"}</span><small>JPG, PNG veya WebP · en fazla 10 MB</small><input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading !== null} onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file, "image"); event.currentTarget.value = ""; }} /></label>{form.coverImage && <div className="image-preview"><Image src={form.coverImage} alt="Kapak önizlemesi" width={70} height={48} unoptimized /><button type="button" onClick={() => update("coverImage", "")}>Görseli kaldır</button></div>}</div>
           <div className="admin-field-grid">
             <label>Süre / uzunluk<input value={form.duration} onChange={(event) => update("duration", event.target.value)} placeholder="Örn. 12 dk okuma" /></label>
             <label>Etiketler<input value={form.tags.join(", ")} onChange={(event) => update("tags", event.target.value.split(",").map((tag) => tag.trim()).filter(Boolean).slice(0, 12))} placeholder="iman, inanç, İslam" /><small>Virgülle ayırın.</small></label>

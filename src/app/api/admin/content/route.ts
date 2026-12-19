@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { hasAdminSession, isSameOrigin } from "@/lib/auth";
 import type { LearningContent } from "@/lib/content";
-import { createContent, listContent } from "@/lib/db";
+import { createContent, isUniqueConstraintError, listContent } from "@/lib/db";
 import { contentSchema } from "@/lib/content-schema";
 
 export const runtime = "nodejs";
@@ -11,7 +11,7 @@ export async function GET() {
   if (!(await hasAdminSession())) {
     return NextResponse.json({ error: "Yetkisiz erişim." }, { status: 401 });
   }
-  return NextResponse.json({ items: listContent() });
+  return NextResponse.json({ items: await listContent() });
 }
 
 export async function POST(request: Request) {
@@ -37,10 +37,10 @@ export async function POST(request: Request) {
 
   try {
     const item: LearningContent = { ...parsed.data, id: randomUUID() };
-    createContent(item);
+    await createContent(item);
     return NextResponse.json({ item }, { status: 201 });
   } catch (error) {
-    if (error instanceof Error && error.message.includes("UNIQUE constraint failed")) {
+    if (await isUniqueConstraintError(error)) {
       return NextResponse.json({ error: "Bu içerik adresi zaten kullanılıyor." }, { status: 409 });
     }
     throw error;

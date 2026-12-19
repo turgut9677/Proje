@@ -20,6 +20,12 @@ const allowedTypes: Record<string, string> = {
 const maxBytes = 10 * 1024 * 1024;
 
 export async function POST(request: Request) {
+  if (process.env.VERCEL) {
+    return NextResponse.json(
+      { error: "Vercel'de dosyaları doğrudan Blob'a yükleyin." },
+      { status: 410 },
+    );
+  }
   if (!isSameOrigin(request)) {
     return NextResponse.json({ error: "Bu istek kaynağına izin verilmiyor." }, { status: 403 });
   }
@@ -48,13 +54,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Dosya 10 MB'dan küçük olmalıdır." }, { status: 413 });
   }
   const filename = `${randomUUID()}${extension}`;
-  const directory = path.join(process.cwd(), "public", "uploads");
+  const directory = path.join(process.cwd(), "data", "uploads");
   await mkdir(directory, { recursive: true });
   await writeFile(path.join(directory, filename), Buffer.from(await file.arrayBuffer()), {
     flag: "wx",
   });
   return NextResponse.json({
-    url: `/uploads/${filename}`,
+    url: `/api/uploads/${filename}`,
     name: file.name,
     size: file.size,
     type: file.type,
