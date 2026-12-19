@@ -22,7 +22,7 @@ export function SiteFooter() {
           <span className="footer-label">Platform</span>
           <Link href="/hakkimda">Hakkımda</Link>
           <Link href="/iletisim">İletişim</Link>
-          <Link href="/admin/giris">Yönetici girişi</Link>
+          <Link href="/admin">İçerik yönetimi</Link>
         </div>
         <a
           href={process.env.NEXT_PUBLIC_INSTAGRAM_URL ?? "https://www.instagram.com/"}

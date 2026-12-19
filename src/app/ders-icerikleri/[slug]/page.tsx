@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import { ContentDetail } from "@/components/content-detail";
+import { getPublishedContent } from "@/lib/content";
 
-export const dynamic = "force-dynamic";
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return getPublishedContent({ type: "Ders" }).map(({ slug }) => ({ slug }));
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;

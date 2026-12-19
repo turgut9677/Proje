@@ -4,9 +4,7 @@ import {
   Sparkles, Video, FileText, Layers3,
 } from "lucide-react";
 import { ContentCard } from "@/components/content-card";
-import { listContent } from "@/lib/db";
-
-export const dynamic = "force-dynamic";
+import { getPublishedContent } from "@/lib/content";
 
 const gradeTiles = [
   { grade: "9. Sınıf", label: "Temel kavramlarla sağlam bir başlangıç", icon: "09" },
@@ -15,8 +13,8 @@ const gradeTiles = [
   { grade: "12. Sınıf", label: "Dinî düşünce ve güncel meseleler", icon: "12" },
 ];
 
-export default async function Home() {
-  const contents = await listContent({ publishedOnly: true });
+export default function Home() {
+  const contents = getPublishedContent();
   const featured = contents.filter((item) => item.featured).slice(0, 3);
   const videos = contents.filter((item) => item.type === "Video").slice(0, 2);
   const resources = contents.filter((item) => ["PDF", "Sunum", "Çalışma kâğıdı"].includes(item.type)).slice(0, 2);

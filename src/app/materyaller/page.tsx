@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { ContentExplorer } from "@/components/content-explorer";
-import { listContent } from "@/lib/db";
+import { getPublishedContent } from "@/lib/content";
 
-export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "PDF ve dijital kaynaklar" };
 
-export default async function ResourcesPage() {
-  const items = (await listContent({ publishedOnly: true })).filter((item) => item.type !== "Ders" && item.type !== "Video");
+export default function ResourcesPage() {
+  const items = getPublishedContent().filter((item) => item.type !== "Ders" && item.type !== "Video");
   return (
     <section className="page-section">
       <div className="container">

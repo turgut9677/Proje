@@ -229,3 +229,23 @@ export function getContentHref(item: Pick<LearningContent, "type" | "slug">) {
         : "materyaller";
   return `/${section}/${item.slug}`;
 }
+
+export function getPublishedContent(options: {
+  featuredOnly?: boolean;
+  type?: ContentType;
+} = {}): LearningContent[] {
+  return demoContent
+    .filter((item) =>
+      item.status === "published" &&
+      (!options.featuredOnly || item.featured) &&
+      (!options.type || item.type === options.type),
+    )
+    .sort((left, right) =>
+      right.publishedAt.localeCompare(left.publishedAt) ||
+      left.title.localeCompare(right.title, "tr"),
+    );
+}
+
+export function findPublishedContentBySlug(slug: string): LearningContent | undefined {
+  return getPublishedContent().find((item) => item.slug === slug);
+}

@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { ContentExplorer } from "@/components/content-explorer";
-import { listContent } from "@/lib/db";
+import { getPublishedContent } from "@/lib/content";
 
-export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Video dersler" };
 
-export default async function VideosPage() {
-  const items = (await listContent({ publishedOnly: true })).filter((item) => item.type === "Video");
+export default function VideosPage() {
+  const items = getPublishedContent({ type: "Video" });
   return (
     <section className="page-section">
       <div className="container">

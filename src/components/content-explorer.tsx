@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { Search, SlidersHorizontal } from "lucide-react";
 import type { LearningContent } from "@/lib/content";
 import { ContentCard } from "@/components/content-card";
@@ -12,9 +12,30 @@ type Props = {
   typeLabel?: string;
 };
 
+function subscribeToSearch(callback: () => void) {
+  window.addEventListener("popstate", callback);
+  return () => window.removeEventListener("popstate", callback);
+}
+
+function getSearchSnapshot() {
+  return window.location.search;
+}
+
+function getServerSearchSnapshot() {
+  return "";
+}
+
 export function ContentExplorer({ items, initialQuery = "", initialGrade = "Tüm sınıflar", typeLabel = "Tüm içerikler" }: Props) {
-  const [query, setQuery] = useState(initialQuery);
-  const [grade, setGrade] = useState(initialGrade);
+  const search = useSyncExternalStore(
+    subscribeToSearch,
+    getSearchSnapshot,
+    getServerSearchSnapshot,
+  );
+  const searchParams = new URLSearchParams(search);
+  const [queryOverride, setQueryOverride] = useState<string | null>(null);
+  const [gradeOverride, setGradeOverride] = useState<string | null>(null);
+  const query = queryOverride ?? searchParams.get("q") ?? initialQuery;
+  const grade = gradeOverride ?? searchParams.get("sinif") ?? initialGrade;
   const [type, setType] = useState("Tüm türler");
   const grades = useMemo(() => [...new Set(items.map((item) => item.grade).filter(Boolean))], [items]);
   const types = useMemo(() => [...new Set(items.map((item) => item.type))], [items]);
@@ -32,10 +53,10 @@ export function ContentExplorer({ items, initialQuery = "", initialGrade = "Tüm
       <div className="explorer-toolbar">
         <label className="explorer-search">
           <Search size={18} />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Konu, ünite veya anahtar kelime ara..." />
+          <input value={query} onChange={(event) => setQueryOverride(event.target.value)} placeholder="Konu, ünite veya anahtar kelime ara..." />
         </label>
         <div className="filter-selects">
-          <label className="select-wrap"><SlidersHorizontal size={15} /><select value={grade} onChange={(event) => setGrade(event.target.value)} aria-label="Sınıfa göre filtrele">
+          <label className="select-wrap"><SlidersHorizontal size={15} /><select value={grade} onChange={(event) => setGradeOverride(event.target.value)} aria-label="Sınıfa göre filtrele">
             <option>Tüm sınıflar</option>{grades.map((value) => <option key={value}>{value}</option>)}
           </select></label>
           <label className="select-wrap"><select value={type} onChange={(event) => setType(event.target.value)} aria-label="İçerik türüne göre filtrele">
